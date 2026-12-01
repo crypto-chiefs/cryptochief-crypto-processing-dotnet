@@ -66,8 +66,21 @@ public static class ErrorCodes
     public const string ContractEstimateUnsupported = "CONTRACT_ESTIMATE_UNSUPPORTED";
 
     /// <summary>
+    /// Transaction estimate with <c>full</c> on a network other than Bitcoin, Litecoin, Bitcoin Cash
+    /// or Dogecoin, or a type other than <c>native</c> (HTTP 400).
+    /// </summary>
+    public const string FullEstimateUnsupported = "FULL_ESTIMATE_UNSUPPORTED";
+
+    /// <summary>Transaction estimate with both <c>full</c> and <c>value</c>: with <c>full</c> the estimate returns the value (HTTP 400).</summary>
+    public const string ValueNotAllowedWithFull = "VALUE_NOT_ALLOWED_WITH_FULL";
+
+    /// <summary>
     /// Transaction estimate or sign of a token transfer: <c>from_address</c> holds less of the token
     /// than <c>value</c> (HTTP 400). Execute reports it as <c>PREFLIGHT_FAILED: insufficient_balance</c>.
+    /// On Bitcoin, Litecoin, Bitcoin Cash and Dogecoin the code carries amounts in base units;
+    /// compare with <c>StartsWith</c>: <c>INSUFFICIENT_BALANCE: spendable &lt;n&gt;, required &lt;n&gt;
+    /// including fee &lt;n&gt;</c> (<c>spendable - fee</c> is the most the wallet can send) or, with
+    /// <c>full</c>, <c>INSUFFICIENT_BALANCE: spendable &lt;n&gt;, fee &lt;n&gt;</c>.
     /// </summary>
     public const string InsufficientBalance      = "INSUFFICIENT_BALANCE";
 

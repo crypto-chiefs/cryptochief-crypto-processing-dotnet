@@ -133,9 +133,16 @@ public class RequestBodyTests
             c => c.Transactions.EstimateAsync(new EstimateTransactionRequest
             {
                 Network = "ETH", FromAddress = Evm, Type = TxType.Token,
-                ToAddress = null, Value = null, Contract = null,
+                ToAddress = null, Value = null, Contract = null, Full = null,
             }),
             """{"from_address":"0x742d35cc6634c0532925a3b844bc454e4438f44e","network":"ETH","type":"token"}"""),
+        ["transactions_estimate_full"] = (
+            c => c.Transactions.EstimateAsync(new EstimateTransactionRequest
+            {
+                Network = "BTC_MAINNET", FromAddress = "bc1qfrom", Type = TxType.Native,
+                ToAddress = "bc1qto", Full = true,
+            }),
+            """{"from_address":"bc1qfrom","full":true,"network":"BTC_MAINNET","to_address":"bc1qto","type":"native"}"""),
         ["transactions_sign_call_null_optionals"] = (
             c => c.Transactions.SignAsync(new SignTransactionRequest
             {

@@ -127,6 +127,65 @@ public class TransactionsTests
     }
 
     [Fact]
+    public async Task Full_estimate_reads_the_amount_to_sign_and_the_sendable_amount()
+    {
+        var handler = new CapturingHandler(_ => Resp(HttpStatusCode.OK,
+            "{\"network\":\"BTC_MAINNET\",\"chain_family\":\"BTC_UTXO\",\"type\":\"native\","
+            + "\"from_address\":\"bc1qfrom\",\"to_address\":\"bc1qto\","
+            + "\"estimated_fee\":\"0.0000033\",\"estimated_fee_fiat\":\"0.302181\","
+            + "\"required\":\"0.06644202\",\"required_fiat\":\"6084.095771\","
+            + "\"value\":\"6643872\",\"sendable\":\"0.06643872\"}"));
+
+        var est = await NewClient(handler).Transactions.EstimateAsync(new EstimateTransactionRequest
+        {
+            Network = "BTC_MAINNET", FromAddress = "bc1qfrom", Type = TxType.Native,
+            ToAddress = "bc1qto", Full = true,
+        });
+
+        est.Value.Should().Be("6643872");
+        est.Sendable.Should().Be("0.06643872");
+        // The spendable balance: sendable + fee.
+        est.Required.Should().Be("0.06644202");
+    }
+
+    [Fact]
+    public async Task Estimate_without_full_reads_no_value_or_sendable()
+    {
+        var handler = new CapturingHandler(_ => Resp(HttpStatusCode.OK,
+            "{\"network\":\"BTC_MAINNET\",\"estimated_fee\":\"0.0000033\",\"required\":\"0.0010033\"}"));
+
+        var est = await NewClient(handler).Transactions.EstimateAsync(new EstimateTransactionRequest
+        {
+            Network = "BTC_MAINNET", FromAddress = "bc1qfrom", Type = TxType.Native,
+            ToAddress = "bc1qto", Value = "100000",
+        });
+
+        est.Value.Should().BeNull();
+        est.Sendable.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("FULL_ESTIMATE_UNSUPPORTED", ErrorCodes.FullEstimateUnsupported)]
+    [InlineData("VALUE_NOT_ALLOWED_WITH_FULL", ErrorCodes.ValueNotAllowedWithFull)]
+    [InlineData("INSUFFICIENT_BALANCE: spendable 400, fee 330", ErrorCodes.InsufficientBalance)]
+    public async Task Full_estimate_refusals_reach_the_caller_as_codes(string msg, string code)
+    {
+        var handler = new CapturingHandler(_ => Resp(HttpStatusCode.BadRequest,
+            "{\"ok\":false,\"error\":\"SERVICE_ERROR\",\"msg\":\"" + msg + "\"}"));
+
+        var ex = await FluentActions.Invoking(() => NewClient(handler).Transactions.EstimateAsync(
+                new EstimateTransactionRequest
+                {
+                    Network = "BTC_MAINNET", FromAddress = "bc1qfrom", Type = TxType.Native,
+                    ToAddress = "bc1qto", Full = true,
+                }))
+            .Should().ThrowAsync<CryptoChiefApiException>();
+
+        ex.Which.Code.Should().StartWith(code);
+        ex.Which.HttpStatus.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
     public async Task Info_reads_the_count_it_was_confirmed_at_and_the_threshold_applied()
     {
         var handler = new CapturingHandler(_ => Resp(HttpStatusCode.OK,

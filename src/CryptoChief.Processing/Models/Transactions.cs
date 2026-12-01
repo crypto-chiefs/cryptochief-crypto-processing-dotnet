@@ -96,6 +96,15 @@ public sealed record EstimateTransactionRequest
 
     /// <summary>Token contract address; <see cref="TxType.Token"/> only.</summary>
     public string? Contract { get; init; }
+
+    /// <summary>
+    /// <c>true</c> quotes sending the whole spendable balance of <see cref="FromAddress"/>: leave
+    /// <see cref="Value"/> null, and <see cref="EstimateTransactionResponse.Value"/> is the amount
+    /// to sign. Bitcoin, Litecoin, Bitcoin Cash and Dogecoin, <see cref="TxType.Native"/> only;
+    /// otherwise refused with <see cref="Errors.ErrorCodes.FullEstimateUnsupported"/>, and a
+    /// <see cref="Value"/> alongside with <see cref="Errors.ErrorCodes.ValueNotAllowedWithFull"/>.
+    /// </summary>
+    public bool? Full { get; init; }
 }
 
 /// <summary>
@@ -123,6 +132,16 @@ public sealed record EstimateTransactionResponse
 
     /// <summary><see cref="Required"/> in USD; empty when the rate is unavailable.</summary>
     public string RequiredFiat { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Full estimate only (<see cref="EstimateTransactionRequest.Full"/>): the amount to sign, in
+    /// base units — the spendable balance minus <see cref="EstimatedFee"/>. <see cref="Required"/>
+    /// is then the spendable balance itself. Null otherwise.
+    /// </summary>
+    public string? Value { get; init; }
+
+    /// <summary>Full estimate only: <see cref="Value"/> in the native coin, human units.</summary>
+    public string? Sendable { get; init; }
 
     /// <summary>
     /// TRON only: the fee expected to actually be charged given the from-wallet's current
