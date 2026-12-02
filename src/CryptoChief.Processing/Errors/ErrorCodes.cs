@@ -92,8 +92,9 @@ public static class ErrorCodes
     /// Litecoin and Bitcoin Cash, 100000 on Dogecoin (HTTP 400). Nothing is signed. Carries the
     /// amounts as <c>VALUE_BELOW_DUST_LIMIT: value &lt;n&gt;, minimum &lt;n&gt;</c>; compare with
     /// <c>StartsWith</c>. Also appears without a suffix in <c>error_reason</c> of a
-    /// <c>system_fail</c> payout (and its webhook) or a <c>failed</c> withdrawal when nothing was
-    /// sent and the reserved funds are available again.
+    /// <c>system_fail</c> payout (and its webhook) or a <c>failed</c> withdrawal: nothing was
+    /// sent and the reserved funds are available again. Create a new payout with a new
+    /// <c>order_id</c> (or a new withdrawal) with an amount at or above the minimum.
     /// </summary>
     public const string ValueBelowDustLimit      = "VALUE_BELOW_DUST_LIMIT";
 

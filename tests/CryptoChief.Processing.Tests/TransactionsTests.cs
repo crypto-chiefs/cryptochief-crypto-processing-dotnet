@@ -181,7 +181,9 @@ public class TransactionsTests
                 }))
             .Should().ThrowAsync<CryptoChiefApiException>();
 
+        ex.Which.Code.Should().Be(msg);
         ex.Which.Code.Should().StartWith(code);
+        ex.Which.Code.Split(':')[0].Should().Be(code);
         ex.Which.HttpStatus.Should().Be(HttpStatusCode.BadRequest);
     }
 
