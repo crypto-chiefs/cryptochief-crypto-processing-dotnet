@@ -186,6 +186,51 @@ public class TransactionsTests
     }
 
     [Fact]
+    public async Task Estimate_below_the_dust_limit_raises_the_typed_refusal()
+    {
+        const string msg = "VALUE_BELOW_DUST_LIMIT: value 545, minimum 546";
+        var handler = new CapturingHandler(_ => Resp(HttpStatusCode.BadRequest,
+            "{\"error\":\"SERVICE_ERROR\",\"msg\":\"" + msg + "\",\"ok\":false}"));
+
+        var ex = await FluentActions.Invoking(() => NewClient(handler).Transactions.EstimateAsync(
+                new EstimateTransactionRequest
+                {
+                    Network = "BTC_MAINNET", FromAddress = "bc1qfrom", Type = TxType.Native,
+                    ToAddress = "bc1qto", Value = "545",
+                }))
+            .Should().ThrowAsync<CryptoChiefApiException>();
+
+        handler.Captured.Single().RequestUri!.AbsolutePath.Should().Be("/v1/transaction/estimate");
+        ErrorCodes.ValueBelowDustLimit.Should().Be("VALUE_BELOW_DUST_LIMIT");
+        ex.Which.HttpStatus.Should().Be(HttpStatusCode.BadRequest);
+        ex.Which.Code.Should().Be(msg);
+        ex.Which.Code.Should().StartWith(ErrorCodes.ValueBelowDustLimit);
+        ex.Which.IsRetryable.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Sign_below_the_dust_limit_raises_the_typed_refusal()
+    {
+        const string msg = "VALUE_BELOW_DUST_LIMIT: value 99999, minimum 100000";
+        var handler = new CapturingHandler(_ => Resp(HttpStatusCode.BadRequest,
+            "{\"error\":\"SERVICE_ERROR\",\"msg\":\"" + msg + "\",\"ok\":false}"));
+
+        var ex = await FluentActions.Invoking(() => NewClient(handler).Transactions.SignAsync(
+                new SignTransactionRequest
+                {
+                    Network = "DOGECOIN_MAINNET", FromAddress = "Dfrom", Type = TxType.Native,
+                    ToAddress = "Dto", Value = "99999",
+                }))
+            .Should().ThrowAsync<CryptoChiefApiException>();
+
+        handler.Captured.Single().RequestUri!.AbsolutePath.Should().Be("/v1/transaction/signature");
+        ex.Which.HttpStatus.Should().Be(HttpStatusCode.BadRequest);
+        ex.Which.Code.Should().Be(msg);
+        ex.Which.Code.Should().StartWith(ErrorCodes.ValueBelowDustLimit);
+        ex.Which.IsRetryable.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task Info_reads_the_count_it_was_confirmed_at_and_the_threshold_applied()
     {
         var handler = new CapturingHandler(_ => Resp(HttpStatusCode.OK,

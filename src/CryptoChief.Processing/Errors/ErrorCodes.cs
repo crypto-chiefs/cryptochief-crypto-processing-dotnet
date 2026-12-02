@@ -79,10 +79,23 @@ public static class ErrorCodes
     /// than <c>value</c> (HTTP 400). Execute reports it as <c>PREFLIGHT_FAILED: insufficient_balance</c>.
     /// On Bitcoin, Litecoin, Bitcoin Cash and Dogecoin the code carries amounts in base units;
     /// compare with <c>StartsWith</c>: <c>INSUFFICIENT_BALANCE: spendable &lt;n&gt;, required &lt;n&gt;
-    /// including fee &lt;n&gt;</c> (<c>spendable - fee</c> is the most the wallet can send) or, with
-    /// <c>full</c>, <c>INSUFFICIENT_BALANCE: spendable &lt;n&gt;, fee &lt;n&gt;</c>.
+    /// including fee &lt;n&gt;</c> when <c>value</c> plus the fee exceeds the spendable balance, or,
+    /// with <c>full</c>, <c>INSUFFICIENT_BALANCE: spendable &lt;n&gt;, fee &lt;n&gt;</c> when the
+    /// spendable balance does not cover the fee and the minimum output. For the exact maximum a
+    /// wallet can send, run a <c>full</c> estimate and read <c>value</c> from its response.
     /// </summary>
     public const string InsufficientBalance      = "INSUFFICIENT_BALANCE";
+
+    /// <summary>
+    /// Transaction estimate or sign on Bitcoin, Litecoin, Bitcoin Cash and Dogecoin (testnets
+    /// included): <c>value</c> is below the network's minimum output — 546 base units on Bitcoin,
+    /// Litecoin and Bitcoin Cash, 100000 on Dogecoin (HTTP 400). Nothing is signed. Carries the
+    /// amounts as <c>VALUE_BELOW_DUST_LIMIT: value &lt;n&gt;, minimum &lt;n&gt;</c>; compare with
+    /// <c>StartsWith</c>. Also appears without a suffix in <c>error_reason</c> of a
+    /// <c>system_fail</c> payout (and its webhook) or a <c>failed</c> withdrawal when nothing was
+    /// sent and the reserved funds are available again.
+    /// </summary>
+    public const string ValueBelowDustLimit      = "VALUE_BELOW_DUST_LIMIT";
 
     /// <summary>
     /// EVM sign: the transaction reverted in simulation (HTTP 400). The contract's reason may follow
