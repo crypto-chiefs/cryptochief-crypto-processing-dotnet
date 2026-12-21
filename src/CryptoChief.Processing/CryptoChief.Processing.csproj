@@ -12,7 +12,7 @@
 
   <PropertyGroup Label="NuGet">
     <PackageId>CryptoChief.Processing</PackageId>
-    <Version>0.17.0</Version>
+    <Version>0.18.0</Version>
     <Authors>Crypto Chief</Authors>
     <Company>Crypto Chief</Company>
     <Product>Crypto Chief Processing .NET SDK</Product>
@@ -29,7 +29,7 @@
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
     <DebugType>portable</DebugType>
-    <PackageReleaseNotes>0.17.0 — EstimateTransactionRequest.Full quotes sending the whole balance of a Bitcoin, Litecoin, Bitcoin Cash or Dogecoin wallet: EstimateTransactionResponse.Value is the amount to sign, Sendable the same in the native coin. New error codes FullEstimateUnsupported, ValueNotAllowedWithFull and ValueBelowDustLimit (a value below the network's minimum output).</PackageReleaseNotes>
+    <PackageReleaseNotes>0.18.0 — Automatic retries also cover HTTP 429 with X-CC-Original-Status 502, 503 or 504 or with the code PAYOUT_FUNDS_BUSY or FAILED_TO_*. CryptoChiefApiException.OriginalStatus. BatchItemResult.IsRetryable is true for 502 and 429. Includes 0.17.0: EstimateTransactionRequest.Full quotes sending the whole balance on BTC, LTC, BCH and DOGE; error code VALUE_BELOW_DUST_LIMIT.</PackageReleaseNotes>
   </PropertyGroup>
 
   <ItemGroup>
