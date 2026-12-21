@@ -239,6 +239,120 @@ public class TransportTests
     }
 
     [Theory]
+    [InlineData(HttpStatusCode.BadGateway)]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    [InlineData(HttpStatusCode.GatewayTimeout)]
+    public async Task Retries_429_with_a_retryable_original_status_header(HttpStatusCode original)
+    {
+        var attempts = 0;
+        var handler = new CapturingHandler(_ =>
+        {
+            attempts++;
+            if (attempts >= 3) return Resp(HttpStatusCode.OK, PayoutBody);
+            var r = Resp((HttpStatusCode)429, "{\"ok\":false,\"error\":\"SERVICE_ERROR\"}");
+            r.Headers.TryAddWithoutValidation("x-cc-original-status", ((int)original).ToString());
+            r.Headers.TryAddWithoutValidation("Retry-After", "1");
+            return r;
+        });
+        var client = NewClient(handler);
+
+        var info = await client.Payouts.InfoAsync("u-1");
+        info.Uuid.Should().Be("u-1");
+        attempts.Should().Be(3);
+    }
+
+    [Fact]
+    public async Task A_429_with_an_original_status_is_retried_until_the_budget_is_spent()
+    {
+        var attempts = 0;
+        var handler = new CapturingHandler(_ =>
+        {
+            attempts++;
+            var r = Resp((HttpStatusCode)429, "");
+            r.Headers.TryAddWithoutValidation("X-CC-Original-Status", "502");
+            return r;
+        });
+        var client = NewClient(handler);
+
+        var ex = await FluentActions.Invoking(() => client.Payouts.InfoAsync("u-1"))
+            .Should().ThrowAsync<CryptoChiefApiException>();
+        attempts.Should().Be(4);
+        ex.Which.HttpStatus.Should().Be((HttpStatusCode)429);
+        ex.Which.OriginalStatus.Should().Be(502);
+        ex.Which.IsRetryable.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("PAYOUT_FUNDS_BUSY")]
+    [InlineData("FAILED_TO_FETCH_LOCKED_FUNDS")]
+    public async Task Retries_429_with_a_retryable_code(string code)
+    {
+        var attempts = 0;
+        var handler = new CapturingHandler(_ =>
+        {
+            attempts++;
+            return attempts < 3
+                ? Resp((HttpStatusCode)429,
+                    "{\"ok\":false,\"error\":\"SERVICE_ERROR\",\"msg\":\"" + code + "\"}")
+                : Resp(HttpStatusCode.OK, PayoutBody);
+        });
+        var client = NewClient(handler);
+
+        var info = await client.Payouts.InfoAsync("u-1");
+        info.Uuid.Should().Be("u-1");
+        attempts.Should().Be(3);
+    }
+
+    [Fact]
+    public async Task A_429_with_a_retryable_code_has_no_original_status_after_the_budget()
+    {
+        var attempts = 0;
+        var handler = new CapturingHandler(_ =>
+        {
+            attempts++;
+            return Resp((HttpStatusCode)429,
+                "{\"ok\":false,\"error\":\"SERVICE_ERROR\",\"msg\":\"PAYOUT_FUNDS_BUSY\"}");
+        });
+        var client = NewClient(handler);
+
+        var ex = await FluentActions.Invoking(() => client.Payouts.InfoAsync("u-1"))
+            .Should().ThrowAsync<CryptoChiefApiException>();
+        attempts.Should().Be(4);
+        ex.Which.Code.Should().Be(ErrorCodes.PayoutFundsBusy);
+        ex.Which.OriginalStatus.Should().BeNull();
+        ex.Which.IsRetryable.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(429, null, "{\"ok\":false,\"error\":\"RATE_LIMITED\",\"msg\":\"slow down\"}", null)]
+    [InlineData(429, null, "{\"ok\":false,\"error\":\"RESEND_TOO_SOON\"}", null)]
+    [InlineData(429, "400", "{\"ok\":false,\"error\":\"RATE_LIMITED\"}", 400)]
+    [InlineData(422, "500", "{\"ok\":false,\"error\":\"SERVICE_ERROR\",\"msg\":\"X\"}", 500)]
+    [InlineData(422, "502", "{\"ok\":false,\"error\":\"SERVICE_ERROR\",\"msg\":\"X\"}", 502)]
+    [InlineData(429, "abc", "{\"ok\":false,\"error\":\"RATE_LIMITED\"}", null)]
+    [InlineData(429, "", "{\"ok\":false,\"error\":\"RATE_LIMITED\"}", null)]
+    [InlineData(429, "5020", "{\"ok\":false,\"error\":\"RATE_LIMITED\"}", null)]
+    [InlineData(429, "-502", "{\"ok\":false,\"error\":\"RATE_LIMITED\"}", null)]
+    public async Task Other_429_and_422_are_attempted_once(int status, string? header, string body, int? original)
+    {
+        var attempts = 0;
+        var handler = new CapturingHandler(_ =>
+        {
+            attempts++;
+            var r = Resp((HttpStatusCode)status, body);
+            if (header is not null) r.Headers.TryAddWithoutValidation("X-CC-Original-Status", header);
+            return r;
+        });
+        var client = NewClient(handler);
+
+        var ex = await FluentActions.Invoking(() => client.Payouts.InfoAsync("u-1"))
+            .Should().ThrowAsync<CryptoChiefApiException>();
+        attempts.Should().Be(1);
+        ex.Which.OriginalStatus.Should().Be(original);
+        ex.Which.IsRetryable.Should().BeFalse();
+    }
+
+    [Theory]
     [InlineData(400)]
     [InlineData(404)]
     [InlineData(409)]

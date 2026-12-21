@@ -213,9 +213,9 @@ public sealed record BatchItemResult
     /// <summary>The HTTP status this item would return as a single request; absent on success.</summary>
     public int? HttpStatus { get; init; }
 
-    /// <summary>True only for HTTP 502. Retry an execute item with the same <see cref="OrderId"/>.</summary>
+    /// <summary>True for HTTP 502 and 429. Retry an execute item with the same <see cref="OrderId"/>.</summary>
     [JsonIgnore]
-    public bool IsRetryable => HttpStatus == 502;
+    public bool IsRetryable => HttpStatus is 502 or 429;
 }
 
 public sealed record BatchExecuteResponse

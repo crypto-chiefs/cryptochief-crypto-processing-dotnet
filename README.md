@@ -24,7 +24,7 @@ first-class `IHttpClientFactory` integration.
   and TRON, Anchor + Borsh for Solana, Jetton / NFT / comment helpers for TON.
 - **Local RSA decryption** of generated wallet private keys (opt-in).
 - Stable error codes via a typed `CryptoChiefApiException`; automatic retry
-  of HTTP 502, 503, 504 and network errors with exponential-with-jitter backoff.
+  of HTTP 502, 503, 504, a temporary HTTP 429 and network errors with exponential-with-jitter backoff.
 - Arbitrary-precision amounts via `System.Numerics.BigInteger` — no `double`,
   ever.
 - Webhook verification + typed events (`PayoutWebhookEvent`,
@@ -693,13 +693,15 @@ catch (CryptoChiefApiException ex)
 With no code in the body, `Code` is `HTTP_<status>`. `ex.Message` includes the
 message; `ex.RawBody` keeps the body as received.
 
-The client retries HTTP 502, 503, 504 and network errors (`MaxRetries`, 3 by default);
-any other status, 500 included, is thrown on the first attempt. `ex.IsRetryable` is true
-for exactly these.
+The client retries HTTP 502, 503, 504, HTTP 429 whose `ex.OriginalStatus` (header
+`X-CC-Original-Status`) is 502, 503 or 504 or whose code is `PAYOUT_FUNDS_BUSY` or starts
+with `FAILED_TO_`, and network errors (`MaxRetries`, 3 by default); any other status, 500
+and any other 429 included, is thrown on the first attempt. `ex.IsRetryable` is true for
+exactly these.
 
 For `BatchEstimateAsync` and `BatchExecuteAsync`, each `BatchItemResult` exposes
 `HttpStatus` (`int?`), the item's `http_status`. It is `null` when omitted, including
-on successful items. `item.IsRetryable` is true only for `HttpStatus == 502`;
+on successful items. `item.IsRetryable` is true for `HttpStatus` 502 and 429;
 re-submit an execute item with the same `OrderId`. Items are not retried automatically.
 
 ## Amounts
@@ -733,7 +735,7 @@ var options = new CryptoChiefClientOptions
     ApiKey            = "...",
     BaseUrl           = "https://api-processing.crypto-chief.com", // default
     Timeout           = TimeSpan.FromSeconds(60),
-    MaxRetries        = 3,                                         // 502, 503, 504, network errors
+    MaxRetries        = 3,                                         // 502, 503, 504, temporary 429, network errors
     InitialRetryDelay = TimeSpan.FromMilliseconds(200),
     MaxRetryDelay     = TimeSpan.FromSeconds(5),
     UserAgent         = "my-service/1.0",
@@ -792,8 +794,8 @@ var signature = RequestSigner.SignHmacV1(apiKey, new HmacV1Input
 
 `Payouts.ExecuteAsync` and `Payouts.BatchExecuteAsync` are idempotent on
 `OrderId`: re-submitting the same `order_id` returns the same `uuid` rather
-than creating a second payout. The library's automatic retry of 502, 503, 504
-and network errors relies on this — your callers don't need any extra ceremony.
+than creating a second payout. The library's automatic retry of 502, 503, 504,
+temporary 429 and network errors relies on this — your callers don't need any extra ceremony.
 
 ## Runnable examples
 

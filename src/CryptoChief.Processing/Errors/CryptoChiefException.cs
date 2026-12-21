@@ -25,6 +25,11 @@ public sealed class CryptoChiefApiException : CryptoChiefException
     /// fields verbatim.</summary>
     public string? RawBody { get; }
 
+    /// <summary>The real status of the failure when the gateway replaced a 5xx with another
+    /// one (header <c>X-CC-Original-Status</c>); <c>null</c> when the header is absent or
+    /// malformed.</summary>
+    public int? OriginalStatus { get; }
+
     public CryptoChiefApiException(string code, HttpStatusCode status, string message, string? rawBody = null)
         : base(BuildMessage(code, status, message))
     {
@@ -33,15 +38,25 @@ public sealed class CryptoChiefApiException : CryptoChiefException
         RawBody = rawBody;
     }
 
-    /// <summary>True for HTTP 502, 503, 504 and network errors of this client — the failures
-    /// it retries itself. False for every other status, 500 included, also when the body
-    /// carries the code NETWORK_ERROR.</summary>
-    public bool IsRetryable =>
-        (Code == ErrorCodes.NetworkError && RawBody is null) || IsRetryableStatus(HttpStatus);
+    public CryptoChiefApiException(
+        string code, HttpStatusCode status, string message, string? rawBody, int? originalStatus)
+        : this(code, status, message, rawBody)
+    {
+        OriginalStatus = originalStatus;
+    }
 
-    /// <summary>HTTP 502, 503 and 504; no other status is retried.</summary>
-    internal static bool IsRetryableStatus(HttpStatusCode status) =>
-        (int)status is 502 or 503 or 504;
+    /// <summary>True for HTTP 502, 503, 504, for HTTP 429 whose <see cref="OriginalStatus"/> is
+    /// 502, 503 or 504 or whose code is <c>PAYOUT_FUNDS_BUSY</c> or starts with
+    /// <c>FAILED_TO_</c>, and for network errors of this client — the failures it retries
+    /// itself. False for every other status, 500 included, also when the body carries the
+    /// code NETWORK_ERROR.</summary>
+    public bool IsRetryable =>
+        (Code == ErrorCodes.NetworkError && RawBody is null)
+        || (int)HttpStatus is 502 or 503 or 504
+        || ((int)HttpStatus == 429
+            && (OriginalStatus is 502 or 503 or 504
+                || Code == ErrorCodes.PayoutFundsBusy
+                || Code.StartsWith("FAILED_TO_", StringComparison.Ordinal)));
 
     private static string BuildMessage(string code, HttpStatusCode status, string message)
     {

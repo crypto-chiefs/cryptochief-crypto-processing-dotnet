@@ -106,6 +106,12 @@ public static class ErrorCodes
 
     public const string NetworkError             = "NETWORK_ERROR";
 
+    /// <summary>HTTP 429: another request is using the funds of the wallet; repeat later.</summary>
+    public const string PayoutFundsBusy          = "PAYOUT_FUNDS_BUSY";
+
+    /// <summary>HTTP 429: the funds held by active payouts could not be checked; repeat later.</summary>
+    public const string FailedToFetchLockedFunds = "FAILED_TO_FETCH_LOCKED_FUNDS";
+
     /// <summary><c>Merchant</c> or an <c>X-CC-*</c> header is missing, repeated or malformed (HTTP 400).</summary>
     public const string BadAuthHeaders           = "BAD_AUTH_HEADERS";
     /// <summary><c>X-CC-Timestamp</c> is more than 300 s from server time (HTTP 401). The client corrects

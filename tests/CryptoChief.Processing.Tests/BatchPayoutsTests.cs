@@ -78,12 +78,13 @@ public class BatchPayoutsTests
     [InlineData(200, false)]
     [InlineData(400, false)]
     [InlineData(408, false)]
+    [InlineData(429, true)]
     [InlineData(500, false)]
     [InlineData(502, true)]
     [InlineData(503, false)]
     [InlineData(504, false)]
     [InlineData(599, false)]
-    public void IsRetryable_is_true_for_502_only(int? httpStatus, bool retryable)
+    public void IsRetryable_is_true_for_502_and_429(int? httpStatus, bool retryable)
     {
         var item = new BatchItemResult
         {

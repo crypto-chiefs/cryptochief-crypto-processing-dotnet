@@ -16,6 +16,7 @@ internal sealed class CryptoChiefHttpTransport
     private const string HeaderNonce = "X-CC-Nonce";
     private const string HeaderHmacSignature = "X-CC-Signature";
     private const string HeaderIdempotencyKey = "Idempotency-Key";
+    private const string HeaderOriginalStatus = "X-CC-Original-Status";
 
     private readonly HttpClient _http;
     private readonly CryptoChiefClientOptions _options;
@@ -203,6 +204,7 @@ internal sealed class CryptoChiefHttpTransport
             }
 
             var status = resp.StatusCode;
+            var originalStatus = ReadOriginalStatus(resp);
             byte[] respBody;
             try
             {
@@ -232,7 +234,7 @@ internal sealed class CryptoChiefHttpTransport
             if ((int)status >= 200 && (int)status < 300)
                 return respBody;
 
-            var apiErr = ParseApiError(status, respBody, out var serverTime);
+            var apiErr = ParseApiError(status, respBody, originalStatus, out var serverTime);
             if (apiErr.Code == ErrorCodes.SignatureTimestampOutOfRange
                 && serverTime is { } st && !clockCorrected)
             {
@@ -245,8 +247,8 @@ internal sealed class CryptoChiefHttpTransport
                 skipDelay = true;
                 continue;
             }
-            // Only 502, 503 and 504 are retried; 500 and every other status are raised at once.
-            if (CryptoChiefApiException.IsRetryableStatus(status) && attempt + 1 < attempts
+            // Only the answers IsRetryable names are retried; every other status is raised at once.
+            if (apiErr.IsRetryable && attempt + 1 < attempts
                 && !IsOrderBody(respBody))
             {
                 last = apiErr;
@@ -363,7 +365,8 @@ internal sealed class CryptoChiefHttpTransport
     //   contour: {"data":null,"error":{"status":...,"name":"...","message":"...",
     //             "details":{"code":"CODE","server_time":...}},"server_time":...}
     //   order:   the order view with "error_code" (machine code) and "error" (human text)
-    private static CryptoChiefApiException ParseApiError(HttpStatusCode status, byte[] body, out long? serverTime)
+    private static CryptoChiefApiException ParseApiError(
+        HttpStatusCode status, byte[] body, int? originalStatus, out long? serverTime)
     {
         string? code = null, message = null;
         serverTime = null;
@@ -399,7 +402,18 @@ internal sealed class CryptoChiefHttpTransport
 
         code ??= $"HTTP_{(int)status}";
         return new CryptoChiefApiException(
-            code, status, message ?? code, Truncate(body, 8 * 1024));
+            code, status, message ?? code, Truncate(body, 8 * 1024), originalStatus);
+    }
+
+    // X-CC-Original-Status as a three-digit status; a missing or malformed value gives null.
+    private static int? ReadOriginalStatus(HttpResponseMessage resp)
+    {
+        if (!resp.Headers.TryGetValues(HeaderOriginalStatus, out var values))
+            return null;
+        var value = values.FirstOrDefault()?.Trim();
+        return value is { Length: 3 } && value.All(static c => c is >= '0' and <= '9')
+            ? int.Parse(value, CultureInfo.InvariantCulture)
+            : null;
     }
 
     private static string? ReadString(JsonElement obj, string name) =>
